@@ -1,0 +1,26 @@
+name: Scene picker screenshot
+# 2026-11-29 — Ist-Zustand of the board's bottom «Szenen» bar on iPhone 14 (390×844), test account only.
+# Tag `scene-picker-<n>`. Read-only: every write to the board is blocked in the browser.
+on:
+  push:
+    tags: ['scene-picker-*']
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.49.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: WebKit
+        run: npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+      - name: Shoot
+        env:
+          DEBUG_TICKET_SECRET: ${{ secrets.DEBUG_TICKET_SECRET }}
+        run: node .github/scene-picker/shot.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scene-picker
+          path: scene-picker/
+          if-no-files-found: ignore
