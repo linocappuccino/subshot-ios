@@ -1,0 +1,143 @@
+{
+  "iphone_closed": {
+    "scenes_button": {
+      "x": 8,
+      "y": 556,
+      "w": 122,
+      "h": 42
+    },
+    "zoom": {
+      "x": 228,
+      "y": 556,
+      "w": 154,
+      "h": 42
+    },
+    "toolbar": {
+      "bar": {
+        "x": 8,
+        "right": 382,
+        "w": 374,
+        "clientW": 372,
+        "scrollW": 738
+      },
+      "button_w": 43.75,
+      "buttons": 16,
+      "fully_visible": 8,
+      "button_edge_peek": [
+        {
+          "l": "Timetable (Drehplan)",
+          "left": 379,
+          "right": 422.8
+        }
+      ],
+      "icons_shown": 8,
+      "icons_cut": []
+    }
+  },
+  "toolbar_end": {
+    "bar": {
+      "x": 8,
+      "right": 382,
+      "w": 374,
+      "clientW": 372,
+      "scrollW": 738
+    },
+    "button_w": 43.75,
+    "buttons": 16,
+    "fully_visible": 8,
+    "button_edge_peek": [
+      {
+        "l": "Lichtplan",
+        "left": -32.8,
+        "right": 11
+      }
+    ],
+    "icons_shown": 8,
+    "icons_cut": []
+  },
+  "toolbar_mid": {
+    "bar": {
+      "x": 8,
+      "right": 382,
+      "w": 374,
+      "clientW": 372,
+      "scrollW": 738
+    },
+    "button_w": 43.75,
+    "buttons": 16,
+    "fully_visible": 8,
+    "button_edge_peek": [
+      {
+        "l": "Auswählen (V)",
+        "left": -32.5,
+        "right": 11.3
+      },
+      {
+        "l": "Farbe",
+        "left": 379.3,
+        "right": 423
+      }
+    ],
+    "icons_shown": 8,
+    "icons_cut": []
+  },
+  "sheet": {
+    "sheet_h": 465,
+    "viewport_h": 664,
+    "capture_button": true,
+    "rows": [
+      {
+        "thumb_w": 342,
+        "thumb_h": 120,
+        "name": "Storyboards"
+      },
+      {
+        "thumb_w": 342,
+        "thumb_h": 96,
+        "name": "Farben und Titel – ein langer Name, der auf dem iPhone umbrechen muss"
+      },
+      {
+        "thumb_w": 342,
+        "thumb_h": 137,
+        "name": "Shots 1.1–1.4"
+      },
+      {
+        "thumb_w": 342,
+        "thumb_h": 200,
+        "name": "Hochformat-Ausschnitt"
+      }
+    ]
+  },
+  "after_capture": 5,
+  "delete_dialog": "Szene löschen?«Shots 1.1–1.4» wird gelöscht. Der Inhalt des Boards bleibt unverändert.AbbrechenLöschen",
+  "rows_after_cancel": 5,
+  "after_go": {
+    "sheet_open": 0,
+    "zoom_label": "− 35% +"
+  },
+  "after_swipe_sheet_open": 0,
+  "page_errors_team": [
+    "NotFoundError: The object can not be found here."
+  ],
+  "client": {
+    "capture": 0,
+    "menus": 0,
+    "rows": 4,
+    "toolbar": false
+  },
+  "desktop_1024": {
+    "strip": true,
+    "phone_button": false,
+    "thumbs": 4,
+    "tool_btn_w": 40,
+    "tb_var": null
+  },
+  "desktop_delete_dialog": "Szene löschen?«Storyboards» wird gelöscht. Der Inhalt des Boards bleibt unverändert.AbbrechenLöschen",
+  "desktop_1440": {
+    "strip": true,
+    "phone_button": false,
+    "thumbs": 4,
+    "tool_btn_w": 40,
+    "tb_var": null
+  }
+}
