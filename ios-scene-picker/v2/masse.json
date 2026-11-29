@@ -1,0 +1,104 @@
+{
+  "iphone": {
+    "viewport_w": 390,
+    "row": {
+      "x": 8,
+      "y": 498,
+      "w": 374,
+      "h": 44,
+      "bottom": 542
+    },
+    "add": {
+      "x": 8,
+      "y": 498,
+      "w": 44,
+      "h": 44,
+      "bottom": 542
+    },
+    "pill_h": [
+      44
+    ],
+    "pill_font_px": "15px",
+    "pills_visible": 2,
+    "pills": 5,
+    "zoom": {
+      "x": 228,
+      "y": 556,
+      "w": 154,
+      "h": 42,
+      "bottom": 598
+    },
+    "gap_row_to_zoom_px": 14,
+    "toolbar": {
+      "x": 8,
+      "y": 606,
+      "w": 374,
+      "h": 50,
+      "bottom": 656
+    },
+    "toolbar_icons": {
+      "icons_shown": 7,
+      "icons_cut": 0
+    }
+  },
+  "fly_v3": {
+    "ms_to_target": 77,
+    "moved": true,
+    "before": "translate(15px, 228px) scale(0.1)",
+    "after": "translate(14.181818px, -50.909091px) scale(0.354545)"
+  },
+  "active_after_tap": [
+    "Shots 1.1–1.4"
+  ],
+  "fly_v5": {
+    "ms_to_target": 65,
+    "moved": true,
+    "before": "translate(14.181818px, -50.909091px) scale(0.354545)",
+    "after": "translate(11.142857px, -202.857143px) scale(0.278571)"
+  },
+  "active_v5_in_view": true,
+  "plus": {
+    "before": 5,
+    "after": 6,
+    "active": [
+      "Szene 6"
+    ],
+    "name_prompt_visible": 0
+  },
+  "longpress_menu": 1,
+  "longpress_flew": false,
+  "delete_dialog": "Szene löschen?«Shots 1.1–1.4» wird gelöscht. Der Inhalt des Boards bleibt unverändert.AbbrechenLöschen",
+  "after_cancel": 6,
+  "short_press_menu": 0,
+  "page_errors": [],
+  "empty_team": {
+    "add": 1,
+    "pills": 0
+  },
+  "client": {
+    "add": 0,
+    "pills": 5,
+    "longpress_menu": 0
+  },
+  "client_fly": {
+    "ms_to_target": 52,
+    "moved": true,
+    "before": "translate(15px, 228px) scale(0.1)",
+    "after": "translate(4.588235px, 318.235294px) scale(0.114706)"
+  },
+  "client_empty": {
+    "row": 0
+  },
+  "desktop_1024": {
+    "strip": true,
+    "pill_row": false,
+    "thumbs": 5,
+    "tool_btn_w": 40
+  },
+  "desktop_1440": {
+    "strip": true,
+    "pill_row": false,
+    "thumbs": 5,
+    "tool_btn_w": 40
+  }
+}
