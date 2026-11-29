@@ -236,6 +236,8 @@ struct IdeaBoardScreen: View {
     @State private var loading = true
     @State private var crashed = false
     @State private var usedTicket = false
+    /// the page said «ready» — from then on its own × (top left of the idea header) closes the board
+    @State private var webReady = false
     /// 2026-11-01 (out of memory on big boards): after the first crash the board reloads in
     /// «Speichersparmodus» (?lite=1 — only the small R2 image versions) instead of trying the same thing 3×
     /// 2026-11-18 (Lino: «jedes board muss IMMER öffnen bar sein») — the board always opens with media as stills
@@ -287,18 +289,23 @@ struct IdeaBoardScreen: View {
                 ProgressView().tint(.white)
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            // always reachable, even if the page itself hangs or went blank
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 34, height: 34)
-                    .background(.ultraThinMaterial, in: Circle())
+        .overlay(alignment: .topLeading) {
+            // 2026-11-29 (Lino: the native × sat bottom left on top of the board's undo button) — top left, where the
+            // page's own × sits once it is there. Shown only while the page is not ready (loading, hung, blank,
+            // crashed, failed), so it is always reachable without covering any board control; after «ready» the
+            // page's × does the same thing (tellApp close → dismiss).
+            if !webReady || crashed || failed {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 34, height: 34)
+                        .background(.ultraThinMaterial, in: Circle())
+                }
+                .padding(.leading, 10)
+                .padding(.top, 10)
+                .accessibilityIdentifier("ideaBoard.nativeClose")
             }
-            .padding(.leading, 14)
-            .padding(.bottom, 6)
-            .opacity(loading || crashed || failed ? 1 : 0.55)
         }
         .preferredColorScheme(.dark)
         .onAppear { start() }
@@ -319,7 +326,7 @@ struct IdeaBoardScreen: View {
         pool.onMessage = { message in
             switch message["type"] as? String {
             case "close", "deleted": dismiss()
-            case "ready": loading = false
+            case "ready": loading = false; webReady = true
             default: break
             }
         }
@@ -335,6 +342,7 @@ struct IdeaBoardScreen: View {
 
     /// straight to the board (the web session is there, or we find out via a /sign-in redirect)
     private func openBoard() {
+        webReady = false
         var c = URLComponents(url: BoardWebPool.base.appendingPathComponent("embed/idea/\(viewModel.projectId)/\(idea.id)"), resolvingAgainstBaseURL: false)
         if !levelQuery.isEmpty { c?.queryItems = levelQuery }
         if let url = c?.url { BoardWebPool.shared.open(url) } else { failed = true }
