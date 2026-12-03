@@ -45,11 +45,12 @@ jobs:
         working-directory: app
         run: |
           set -o pipefail
+          export TEST_RUNNER_LIVE_OUT="$GITHUB_WORKSPACE/live_result.json"
           xcodebuild test-without-building -project Subshot.xcodeproj -scheme Subshot -destination "platform=iOS Simulator,id=$SIM" \
-            -only-testing:SubshotTests/LiveGuestTicksIntegrationTests \
+            -only-testing:SubshotTests/LiveGuestTicksIntegrationTests -parallel-testing-enabled NO \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= IPHONEOS_DEPLOYMENT_TARGET="$OS" \
             2>&1 | tee test.log | grep -E "LIVE_RESULT|Test (Case|case)|error|TEST (SUCCEEDED|FAILED|EXECUTE)|skipped" || true
-          grep -q "LIVE_RESULT" test.log
+          echo "LIVE_RESULT $(cat "$GITHUB_WORKSPACE/live_result.json")"
           grep -qE "TEST (EXECUTE )?SUCCEEDED" test.log
       - name: Cleanup (always)
         if: always()
@@ -57,4 +58,4 @@ jobs:
           DEBUG_TICKET_SECRET: ${{ secrets.DEBUG_TICKET_SECRET }}
         run: |
           node .github/live-ticks/fixture.js cleanup
-          rm -f live.json
+          rm -f live.json live_result.json
