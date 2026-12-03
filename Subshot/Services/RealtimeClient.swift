@@ -1,4 +1,5 @@
 import Foundation
+import Network
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -45,6 +46,16 @@ final class RealtimeClient {
     private var connected = false
     private var reconnectAttempt = 0
     private var reconnectWorkItem: DispatchWorkItem?
+    /// 2026-12-03 — set once a connection was established, so the next «connection_established» is a RE-connect
+    private var hadConnection = false
+    /// called after a RE-connect (not the first connect): pings sent while the socket was down are lost, the
+    /// open screen reloads once to catch up (ShotListViewModel.startLiveSync)
+    var onReconnected: (() -> Void)?
+    /// 2026-12-03 — network change (Wi-Fi ↔ cellular, back online): reconnect right away instead of waiting out
+    /// the backoff of a socket that died with the old network
+    private let pathMonitor = NWPathMonitor()
+    private var lastPathSatisfied: Bool?
+    private var lastInterfaces: [NWInterface.InterfaceType] = []
 
     private init() {
         #if canImport(UIKit)
@@ -60,6 +71,24 @@ final class RealtimeClient {
             Task { @MainActor in self?.reconnect() }
         }
         #endif
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let ok = path.status == .satisfied
+            let types: [NWInterface.InterfaceType] = [.wifi, .cellular, .wiredEthernet].filter { path.usesInterfaceType($0) }
+            Task { @MainActor in self?.networkChanged(satisfied: ok, interfaces: types) }
+        }
+        // main queue: the handler hops to the main actor anyway, and a main-actor closure must never be called
+        // from a background queue
+        pathMonitor.start(queue: .main)
+    }
+
+    private func networkChanged(satisfied: Bool, interfaces: [NWInterface.InterfaceType]) {
+        defer { lastPathSatisfied = satisfied; lastInterfaces = interfaces }
+        guard let before = lastPathSatisfied else { return } // first report at start
+        guard satisfied, !callbacks.isEmpty else { return }
+        if !before || interfaces != lastInterfaces {
+            reconnectAttempt = 0
+            reconnect()
+        }
     }
 
     /// Subscribes to `channel`'s "changed" event. Returns a token to pass
@@ -90,6 +119,7 @@ final class RealtimeClient {
     }
 
     private func reconnect() {
+        reconnectWorkItem?.cancel()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
         connected = false
@@ -133,6 +163,8 @@ final class RealtimeClient {
         case "pusher:connection_established":
             connected = true
             reconnectAttempt = 0
+            if hadConnection { onReconnected?() }
+            hadConnection = true
             // Covers both the first-ever connect and any reconnect —
             // resubscribes to every channel a caller currently wants,
             // regardless of when subscribe() was originally called.

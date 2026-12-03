@@ -940,6 +940,8 @@ struct ShotListView: View {
         .navigationBarBackButtonHidden(openSectionId != nil)
         .toolbar { mainToolbar }
         .task {
+            // live: guest / web / board changes arrive via Pusher (see ShotListViewModel.startLiveSync)
+            viewModel.startLiveSync()
             await viewModel.load()
             // Correct the hardcoded .ideas default once module flags are
             // known — a project with Ideas disabled (e.g. Postproduction-
@@ -1012,6 +1014,11 @@ struct ShotListView: View {
             persistLastOpened()
         }
         .refreshable { await viewModel.load() }
+        .onAppear { viewModel.startLiveSync() } // back from a pushed screen: subscribe again (idempotent)
+        .onDisappear { viewModel.stopLiveSync() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            viewModel.refreshAfterForeground()
+        }
         // Lightweight "live updates" (2026-07-10): polls every 12s while
         // this screen is open so a teammate's edits show up without anyone
         // pulling to refresh — deliberately NOT a websocket/real-time typing

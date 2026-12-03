@@ -162,6 +162,50 @@ final class ShotListViewModel: ObservableObject {
         self.projectId = projectId
     }
 
+    // MARK: Live sync (2026-12-03, Lino: «ja das muss IMMER live sein!!»)
+
+    /// The same public Pusher channel the web's shot list and the guest page listen to (app/realtime.py
+    /// `project-<id>`, event «changed», empty payload): every scene / section / shot / dialogue change of this
+    /// project — by a teammate, on the board, or by a guest on the shot-list link (Tick off / Cancel, dialogue
+    /// ticks) — pings it. On a ping the list reloads silently (300 ms debounce like the web, no spinner, no
+    /// collapse — resetGeneration: false). The 12 s poll stays as the safety net.
+    private var liveToken: UUID?
+    private lazy var liveReload = LiveReloadCoalescer { [weak self] in
+        await self?.load(resetGeneration: false, includeSecondary: false)
+    }
+    /// when the last live ping arrived (for the log / tests)
+    private(set) var lastLivePingAt: Date?
+
+    var liveChannel: String { "project-\(projectId)" }
+
+    func startLiveSync() {
+        guard liveToken == nil else { return }
+        liveToken = RealtimeClient.shared.subscribe(liveChannel) { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.lastLivePingAt = Date()
+                self.liveReload.trigger()
+            }
+        }
+        RealtimeClient.shared.onReconnected = { [weak self] in
+            // pings sent while the socket was down are lost — catch up once
+            Task { @MainActor in self?.liveReload.now() }
+        }
+    }
+
+    func stopLiveSync() {
+        if let token = liveToken { RealtimeClient.shared.unsubscribe(liveChannel, token: token) }
+        liveToken = nil
+        liveReload.cancel()
+        RealtimeClient.shared.onReconnected = nil
+    }
+
+    /// back from the background: reload at once (the socket may have missed pings while the app slept)
+    func refreshAfterForeground() {
+        guard liveToken != nil else { return }
+        liveReload.now()
+    }
+
     /// `resetGeneration` (2026-07-15): the 12s silent background poll (see
     /// ShotListView's own `.task` loop) used to call this with the default,
     /// bumping loadGeneration on EVERY tick — which, via .id(loadGeneration)
