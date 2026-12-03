@@ -92,5 +92,9 @@ final class LiveGuestTicksIntegrationTests: XCTestCase {
         }
         let json = try JSONSerialization.data(withJSONObject: results)
         print("LIVE_RESULT " + (String(data: json, encoding: .utf8) ?? ""))
+        // the simulator shares the Mac's file system: the CI job reads the measurements from here
+        if let out = ProcessInfo.processInfo.environment["LIVE_OUT"], !out.isEmpty {
+            try json.write(to: URL(fileURLWithPath: out))
+        }
     }
 }
