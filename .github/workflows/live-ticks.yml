@@ -1,0 +1,60 @@
+name: Live guest ticks (iOS proof)
+# 2026-12-03 — proves that a guest's tick on the shot-list link reaches the iOS app's own RealtimeClient live:
+# test setup in the test account's demo project → LiveGuestTicksIntegrationTests (app code of branch
+# live-guest-ticks) on the simulator → cleanup (always), project count checked. Tag `live-ticks-<n>`.
+on:
+  push:
+    tags: ['live-ticks-*']
+jobs:
+  proof:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: live-guest-ticks
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null && npx playwright install chromium >/dev/null
+      - name: Xcode
+        run: |
+          LATEST=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$LATEST" ]; then sudo xcode-select -s "$LATEST"; fi
+          xcodebuild -version
+      - name: Build for testing
+        working-directory: app
+        run: |
+          set -o pipefail
+          SIM=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for rt in sorted(d, reverse=True) if ".iOS-" in rt for x in d[rt] if x["name"].startswith("iPhone")))')
+          OS=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(rt.split(".iOS-")[1].replace("-",".") for rt in sorted(d, reverse=True) if ".iOS-" in rt and any(x["name"].startswith("iPhone") for x in d[rt])))')
+          echo "SIM=$SIM" >> $GITHUB_ENV; echo "OS=$OS" >> $GITHUB_ENV
+          xcrun simctl boot "$SIM" || true
+          xcodebuild build-for-testing -project Subshot.xcodeproj -scheme Subshot -destination "platform=iOS Simulator,id=$SIM" \
+            -skipPackagePluginValidation -skipMacroValidation \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= IPHONEOS_DEPLOYMENT_TARGET="$OS" \
+            2>&1 | tail -3
+      - name: Setup (test account)
+        env:
+          DEBUG_TICKET_SECRET: ${{ secrets.DEBUG_TICKET_SECRET }}
+        run: node .github/live-ticks/fixture.js setup
+      - name: Live test
+        working-directory: app
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Subshot.xcodeproj -scheme Subshot -destination "platform=iOS Simulator,id=$SIM" \
+            -only-testing:SubshotTests/LiveGuestTicksIntegrationTests \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= IPHONEOS_DEPLOYMENT_TARGET="$OS" \
+            2>&1 | tee test.log | grep -E "LIVE_RESULT|Test (Case|case)|error|TEST (SUCCEEDED|FAILED|EXECUTE)|skipped" || true
+          grep -q "LIVE_RESULT" test.log
+          grep -qE "TEST (EXECUTE )?SUCCEEDED" test.log
+      - name: Cleanup (always)
+        if: always()
+        env:
+          DEBUG_TICKET_SECRET: ${{ secrets.DEBUG_TICKET_SECRET }}
+        run: |
+          node .github/live-ticks/fixture.js cleanup
+          rm -f live.json
