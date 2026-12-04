@@ -111,6 +111,27 @@ final class SessionGuard: ObservableObject {
         }
     }
 
+    /// 2026-12-04 (Lino: login says «du bist schon eingeloggt», but the app stays on the sign-in screen) —
+    /// RootView shows LoginView while `endedSessionId` == Clerk's current session. When the sign-out in
+    /// `sessionEnded` did not go through (phone locked / offline right then) or the session was never really
+    /// dead (an expired token's 401 before the retry fix), Clerk still holds that session: its sign-in answers
+    /// «already signed in», the session id never changes, `signedIn` never fires — stuck until the app is killed.
+    /// So: ask Clerk for a FRESH token of that session. Alive → back into the app. Really revoked («signed_out»)
+    /// → clear it locally so the sign-in works.
+    func revalidate() async {
+        guard !handling, let sid = endedSessionId, let session = Clerk.shared.session, session.id == sid else { return }
+        do {
+            let token = try await session.getToken(.init(skipCache: true))
+            if let token, !token.isEmpty, Clerk.shared.session?.id == sid, endedSessionId == sid {
+                endedSessionId = nil
+                kickedNotice = false
+                noteAlive(sid)
+            }
+        } catch {
+            if Self.isSessionGone(error) { try? await Clerk.shared.auth.signOut(sessionId: sid) }
+        }
+    }
+
     func sessionEnded(sessionId: String?) async {
         guard !handling else { return }
         let sid = sessionId ?? Clerk.shared.session?.id ?? lastAliveSessionId
@@ -124,6 +145,9 @@ final class SessionGuard: ObservableObject {
         if await APIClient.shared.wasKicked(sessionId: sid) {
             kickedNotice = true
         }
+        handling = false
+        // the sign-out may not have gone through (locked / offline) — never leave the user stuck on the login
+        await revalidate()
     }
 }
 

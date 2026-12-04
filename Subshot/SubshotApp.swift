@@ -178,6 +178,12 @@ struct RootView: View {
                 ProgressView()
             }
         }
+        // 2026-12-04 — a session marked ended that Clerk still holds is checked again (see SessionGuard.revalidate):
+        // right away, and every time the app comes back to the front
+        .task(id: sessionGuard.endedSessionId) { await sessionGuard.revalidate() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Task { await sessionGuard.revalidate() }
+        }
         .onChange(of: clerk.session?.id) { oldId, newId in
             sessionGuard.signedIn(sessionId: newId)
             // Clerk can drop a revoked session on its own (client refresh on foreground) before
