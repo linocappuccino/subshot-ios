@@ -49,6 +49,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+      - name: Certificates before
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m pip install -q --break-system-packages "pyjwt[crypto]==2.9.0" 2>/dev/null || python3 -m pip install -q "pyjwt[crypto]==2.9.0"
+          python3 .github/asc/certs.py snapshot "$RUNNER_TEMP/certs_before.txt"
       - name: Archive (Release, signed)
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -92,6 +100,15 @@ jobs:
             2>&1 | tee export.log | grep -E "error:|EXPORT (SUCCEEDED|FAILED)|Upload|uploaded" || true
           grep -q "EXPORT SUCCEEDED" export.log
           echo "### Uploaded build $BUILD_NUMBER to TestFlight" >> "$GITHUB_STEP_SUMMARY"
+      # 2026-12-04 — every fresh runner creates an «Apple Development» certificate; Apple stops at the maximum.
+      # Revoke only the one THIS run created («Created via API»), nothing else.
+      - name: Revoke this run's CI certificate
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: '[ -f "$RUNNER_TEMP/certs_before.txt" ] && python3 .github/asc/certs.py prune-new "$RUNNER_TEMP/certs_before.txt" || true'
       - name: Remove key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
