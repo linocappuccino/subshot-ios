@@ -1,0 +1,19 @@
+name: Web session survives background (mobile WebKit)
+# 2026-12-04 — test account only, read-only. Tag `web-session-<n>`.
+on:
+  push:
+    tags: ['web-session-*']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.49.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: WebKit
+        run: npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+      - name: Check
+        env:
+          DEBUG_TICKET_SECRET: ${{ secrets.DEBUG_TICKET_SECRET }}
+        run: node .github/web-session/check.js
