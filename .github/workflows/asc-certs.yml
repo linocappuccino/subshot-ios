@@ -1,0 +1,26 @@
+name: Signing certificates
+# 2026-12-04 — tag `asc-certs-list-<n>` lists the team's certificates; `asc-certs-prune-<n>` revokes only the
+# development certificates CI runners created through the API key («Created via API»). See .github/asc/certs.py.
+on:
+  push:
+    tags: ['asc-certs-*']
+jobs:
+  certs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q "pyjwt[crypto]==2.9.0"
+      - name: Certificates
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            asc-certs-prune-*) python .github/asc/certs.py prune-ci ;;
+            *) python .github/asc/certs.py list ;;
+          esac
