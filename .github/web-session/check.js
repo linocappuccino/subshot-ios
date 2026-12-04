@@ -31,6 +31,15 @@ async function apiStatus(page, path) {
   await page.waitForURL((u) => u.pathname.startsWith('/projects'), { timeout: 60000 });
   await page.waitForFunction(() => window.Clerk && window.Clerk.session, null, { timeout: 30000 });
   const sid = await page.evaluate(() => window.Clerk.session.id.slice(0, 10));
+  // the app's failure mode, against the real API: a token taken now, used after it expired (phone locked) → 401;
+  // a fresh token right after → 200 (what the iOS fix does once on a 401)
+  const oldToken = await page.evaluate(async () => await window.Clerk.session.getToken());
+  const expMs = JSON.parse(Buffer.from(oldToken.split('.')[1], 'base64url').toString()).exp * 1000;
+  await new Promise((res) => setTimeout(res, Math.max(0, expMs - Date.now()) + 5000));
+  const stale = (await fetch(API + '/me', { headers: { Authorization: 'Bearer ' + oldToken } })).status;
+  const freshTok = await page.evaluate(async () => await window.Clerk.session.getToken({ skipCache: true }));
+  const fresh = (await fetch(API + '/me', { headers: { Authorization: 'Bearer ' + freshTok } })).status;
+  console.log('EXPIRED_TOKEN ' + JSON.stringify({ token_lifetime_s: Math.round((expMs - Date.now()) / 1000), expired_token_status: stale, fresh_token_status: fresh }));
   const before = await apiStatus(page, '/projects');
 
   // background: hidden + another tab in front, 150 s
