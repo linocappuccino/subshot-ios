@@ -85,6 +85,10 @@ final class RealtimeClient {
         defer { lastPathSatisfied = satisfied; lastInterfaces = interfaces }
         guard let before = lastPathSatisfied else { return } // first report at start
         guard satisfied, !callbacks.isEmpty else { return }
+        #if canImport(UIKit)
+        // locked / in the background: nothing to do now — didBecomeActive reconnects (2026-12-04)
+        guard UIApplication.shared.applicationState == .active else { return }
+        #endif
         if !before || interfaces != lastInterfaces {
             reconnectAttempt = 0
             reconnect()

@@ -171,6 +171,9 @@ final class ShotListViewModel: ObservableObject {
     /// collapse — resetGeneration: false). The 12 s poll stays as the safety net.
     private var liveToken: UUID?
     private lazy var liveReload = LiveReloadCoalescer { [weak self] in
+        // 2026-12-04 — never from the background (a request started while the phone locks arrives after the unlock
+        // with an expired token); the foreground catch-up reloads anyway
+        guard UIApplication.shared.applicationState == .active else { return }
         await self?.load(resetGeneration: false, includeSecondary: false)
     }
     /// when the last live ping arrived (for the log / tests)

@@ -23,22 +23,25 @@ final class BackendAuth: ObservableObject {
         // the installed SDK version — a `.jwt` was assumed from docs/older
         // examples and didn't compile ("Value of type 'String' has no
         // member 'jwt'").
-        APIClient.shared.tokenProvider = {
-            let sessionId = Clerk.shared.session?.id
-            do {
-                let token = try await Clerk.shared.session?.getToken()
-                if token != nil, let sessionId { await SessionGuard.shared.noteAlive(sessionId) }
-                return token
-            } catch {
-                // 2026-11-16 (seat protection): a session revoked server-side (same account signed
-                // in on another device) answers "signed_out" here — Clerk.shared.user stays set,
-                // so without this the app sat on empty lists. Hand over to the sign-in screen.
-                if SessionGuard.isSessionGone(error) {
-                    await SessionGuard.shared.sessionEnded(sessionId: sessionId)
-                    throw APIError.notAuthenticated
-                }
-                throw error
+        APIClient.shared.tokenProvider = { try await Self.token(fresh: false) }
+        APIClient.shared.freshTokenProvider = { try await Self.token(fresh: true) }
+    }
+
+    private static func token(fresh: Bool) async throws -> String? {
+        let sessionId = Clerk.shared.session?.id
+        do {
+            let token = try await Clerk.shared.session?.getToken(fresh ? .init(skipCache: true) : .init())
+            if token != nil, let sessionId { await SessionGuard.shared.noteAlive(sessionId) }
+            return token
+        } catch {
+            // 2026-11-16 (seat protection): a session revoked server-side (same account signed
+            // in on another device) answers "signed_out" here — Clerk.shared.user stays set,
+            // so without this the app sat on empty lists. Hand over to the sign-in screen.
+            if SessionGuard.isSessionGone(error) {
+                await SessionGuard.shared.sessionEnded(sessionId: sessionId)
+                throw APIError.notAuthenticated
             }
+            throw error
         }
     }
 

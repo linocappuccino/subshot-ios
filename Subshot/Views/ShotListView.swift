@@ -1016,7 +1016,7 @@ struct ShotListView: View {
         .refreshable { await viewModel.load() }
         .onAppear { viewModel.startLiveSync() } // back from a pushed screen: subscribe again (idempotent)
         .onDisappear { viewModel.stopLiveSync() }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             viewModel.refreshAfterForeground()
         }
         // Lightweight "live updates" (2026-07-10): polls every 12s while

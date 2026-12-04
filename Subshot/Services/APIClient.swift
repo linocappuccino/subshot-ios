@@ -75,6 +75,8 @@ final class APIClient {
 
     /// Set by the app at launch to `{ try await Clerk.shared.session?.getToken() }`.
     var tokenProvider: (() async throws -> String?)?
+    /// Same, but always a NEW token from Clerk (skipCache) — used once after a 401 (see `performAuthorized`).
+    var freshTokenProvider: (() async throws -> String?)?
 
     let decoder: JSONDecoder = {
         let d = JSONDecoder()
@@ -136,7 +138,7 @@ final class APIClient {
     }
 
     func send<T: Decodable>(_ req: URLRequest) async throws -> T {
-        let (data, response) = try await perform(req)
+        let (data, response) = try await performAuthorized(req)
         guard let http = response as? HTTPURLResponse else {
             throw APIError.network(URLError(.badServerResponse))
         }
@@ -153,7 +155,7 @@ final class APIClient {
     }
 
     func sendNoContent(_ req: URLRequest) async throws {
-        let (data, response) = try await perform(req)
+        let (data, response) = try await performAuthorized(req)
         guard let http = response as? HTTPURLResponse else {
             throw APIError.network(URLError(.badServerResponse))
         }
@@ -164,9 +166,29 @@ final class APIClient {
         }
     }
 
+    /// 2026-12-04 (Lino: «werde ausgeloggt, sobald ich das Handy sperre», TestFlight 109) — a 401 is NOT proof that
+    /// the session is gone. The API answers 401 for an EXPIRED token too (Clerk tokens live 60 s, auth.py verifies
+    /// `exp` without leeway), and a request built just before the phone locks reaches the server only after the
+    /// unlock, minutes later, with its old token. Before, that one 401 ran SessionGuard.sessionEnded → Clerk
+    /// signOut → the session was really ended (API log 04.12.: 4 × GET /projects/<id> 401 right after 81 s – 7 min
+    /// idle, each followed by /auth/kicked and Clerk's session webhook). Now: on a 401 the request is sent once
+    /// more with a FRESH token from Clerk. A session that is really revoked (seat taken by another device) already
+    /// fails at that fresh token («signed_out» → token provider → sessionEnded) or answers 401 again → sessionEnded.
+    func performAuthorized(_ req: URLRequest) async throws -> (Data, URLResponse) {
+        let first = try await perform(req)
+        guard let http = first.1 as? HTTPURLResponse, http.statusCode == 401,
+              req.value(forHTTPHeaderField: "Authorization") != nil,
+              let fresh = freshTokenProvider else { return first }
+        guard let token = try await fresh(), !token.isEmpty else { throw APIError.notAuthenticated }
+        var retry = req
+        retry.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return try await perform(retry)
+    }
+
     /// 2026-11-16 (seat protection) — a 401 on a request that carried our Bearer token means the
     /// session is gone (revoked: the account signed in on another device) → SessionGuard sends the
     /// app to the sign-in screen; callers get `.notAuthenticated` (no raw 401 in an alert).
+    /// Since 2026-12-04 only reached when a fresh token got a 401 as well (see `performAuthorized`).
     private func endSessionOn401(_ http: HTTPURLResponse, _ req: URLRequest) async throws {
         guard http.statusCode == 401, req.value(forHTTPHeaderField: "Authorization") != nil else { return }
         await SessionGuard.shared.sessionEnded(sessionId: nil)
